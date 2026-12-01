@@ -81,6 +81,41 @@ func TestMindaeonWhoami(t *testing.T) {
 		MakeRequest(t, req, http.StatusUnauthorized)
 	})
 
+	t.Run("MustChangePasswordIsNotAPersonYet", func(t *testing.T) {
+		session := loginUser(t, "user4")
+		u := unittest.AssertExistsAndLoadBean(t, &user_model.User{Name: "user4"})
+		u.MustChangePassword = true
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "must_change_password"))
+		session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusUnauthorized)
+		u.MustChangePassword = false
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "must_change_password"))
+		session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusOK)
+	})
+
+	t.Run("ProhibitedOrInactiveIsNotAPerson", func(t *testing.T) {
+		session := loginUser(t, "user5")
+		u := unittest.AssertExistsAndLoadBean(t, &user_model.User{Name: "user5"})
+		u.ProhibitLogin = true
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "prohibit_login"))
+		session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusUnauthorized)
+		u.ProhibitLogin = false
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "prohibit_login"))
+		session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusOK)
+		u.IsActive = false
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "is_active"))
+		session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusUnauthorized)
+		u.IsActive = true
+		assert.NoError(t, user_model.UpdateUserCols(t.Context(), u, "is_active"))
+	})
+
+	t.Run("ImpersonationIsNotThePerson", func(t *testing.T) {
+		// An administrator impersonating user2 is not user2 at the page.
+		session := loginUser(t, "user1")
+		session.MakeRequest(t, NewRequest(t, "POST", "/-/admin/users/2/impersonate"), http.StatusOK)
+		resp := session.MakeRequest(t, NewRequest(t, "GET", "/-/mindaeon/whoami"), http.StatusUnauthorized)
+		assert.NotContains(t, resp.Body.String(), "user2")
+	})
+
 	t.Run("OnlyGet", func(t *testing.T) {
 		session := loginUser(t, "user2")
 		req := NewRequest(t, "POST", "/-/mindaeon/whoami")
