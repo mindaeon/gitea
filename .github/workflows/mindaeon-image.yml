@@ -14,6 +14,7 @@
 # no API for it), so no long-lived personal token is kept. The job runs only on a push to this
 # repository, in the `release` environment (which only mindaeon/* branches and v*-mindaeon.*
 # tags may deploy to), never for a pull request or a fork.
+# 2026-12-01: pushed again only to start the build of 28.4.0-mindaeon.3; its first push started no run.
 name: mindaeon-image
 
 on:
